@@ -26,7 +26,7 @@ const TITLES = {
 };
 
 export default function App() {
-  const [page, setPage] = useState('dashboard');
+  const [page, setPage] = useState(() => (localStorage.getItem('studyplan_logged_in') === 'true' ? 'dashboard' : 'login'));
   const [selectedTaskId, setSelectedTaskId] = useState(null);
   const [theme, setTheme] = useState(() => localStorage.getItem('studyplan_theme') || 'light');
   const [lang, setLang] = useState(() => localStorage.getItem('studyplan_lang') || 'en');
@@ -123,6 +123,7 @@ export default function App() {
         lang={lang}
         onLangChange={updateLang}
         onAuthenticated={(user) => {
+          localStorage.setItem('studyplan_logged_in', 'true');
           localStorage.setItem('studyplan_user_id', String(user.id));
           load();
           setPage('dashboard');
@@ -146,7 +147,7 @@ export default function App() {
         term={data?.term}
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar title={pageTitle} lang={lang} user={data?.user} search={search} onSearch={(v) => { setSearch(v); setPage('dashboard'); }} onNavigate={setPage} notifications={notifications} />
+        <TopBar title={pageTitle} lang={lang} user={data?.user} search={search} onSearch={(v) => { setSearch(v); setPage('dashboard'); }} onNavigate={(next) => { if (next === 'login') localStorage.removeItem('studyplan_logged_in'); setPage(next); }} notifications={notifications} />
 
         {error && (
           <div className="m-8 rounded-xl border border-high/20 bg-high-bg p-4 text-sm text-high">
