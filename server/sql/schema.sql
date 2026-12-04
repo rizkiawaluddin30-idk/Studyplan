@@ -10,7 +10,7 @@ CREATE TABLE users (
   id INT AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(100) NOT NULL,
   role VARCHAR(50) NOT NULL DEFAULT 'Student',
-  term_name VARCHAR(100) NOT NULL DEFAULT 'Fall semester 2026',
+  term_name VARCHAR(100) NOT NULL DEFAULT 'Semester Gasal 2026',
   term_start DATE NOT NULL,
   term_weeks INT NOT NULL DEFAULT 16
 );

@@ -1,7 +1,7 @@
 USE studyplan;
 
 INSERT INTO users (id, name, role, term_name, term_start, term_weeks)
-VALUES (1, 'Alex Morgan', 'Student', 'Fall semester 2026', DATE_SUB(CURDATE(), INTERVAL 7 WEEK), 16);
+VALUES (1, 'Alex Morgan', 'Student', 'Semester Gasal 2026', DATE_SUB(CURDATE(), INTERVAL 7 WEEK), 16);
 
 INSERT INTO subjects (id, user_id, name, code) VALUES
   (1, 1, 'Database Systems', 'IS301'),

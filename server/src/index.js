@@ -158,7 +158,7 @@ app.post('/api/auth/register', wrap(async (req, res) => {
   if (existing) return res.status(409).json({ error: 'An account with this email already exists' });
   await pool.query(
     'INSERT INTO users (name, email, role, term_name, term_start, term_weeks, password_hash) VALUES (?, ?, ?, ?, CURDATE(), 16, ?)',
-    [name.trim(), email.trim(), 'Student', 'Fall semester 2026', hashPw(password)],
+    [name.trim(), email.trim(), 'Student', 'Semester Gasal 2026', hashPw(password)],
   );
   const devOtp = await issueOtp(email.trim(), name.trim());
   res.status(201).json({ requiresOtp: true, email: email.trim(), ...(devOtp ? { devOtp } : {}) });
