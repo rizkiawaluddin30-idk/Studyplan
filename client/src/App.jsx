@@ -1,0 +1,280 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { api } from './api';
+import { icons } from './assets/icons';
+import { getT } from './i18n';
+import Sidebar from './components/Sidebar';
+import TopBar from './components/TopBar';
+import SummaryCard from './components/SummaryCard';
+import RecommendedTask from './components/RecommendedTask';
+import UpcomingDeadlines from './components/UpcomingDeadlines';
+import WeeklyProductivity from './components/WeeklyProductivity';
+import TaskProgress from './components/TaskProgress';
+import TaskModal from './components/TaskModal';
+import MyTasksPage from './components/MyTasksPage';
+import AddTaskPage from './components/AddTaskPage';
+import CalendarPage from './components/CalendarPage';
+import MySubjectsPage from './components/MySubjectsPage';
+import TaskDetailPage from './components/TaskDetailPage';
+import StatisticsPage from './components/StatisticsPage';
+import SettingsPage from './components/SettingsPage';
+import AuthPage from './components/AuthPage';
+import { Button } from './components/ui';
+
+const TITLES = {
+  dashboard: 'Dashboard', tasks: 'My Tasks', 'add-task': 'Add New Task', 'task-detail': 'Task Detail',
+  calendar: 'Calendar', subjects: 'My Subjects', statistics: 'Statistics', settings: 'Settings',
+};
+
+export default function App() {
+  const [page, setPage] = useState('dashboard');
+  const [selectedTaskId, setSelectedTaskId] = useState(null);
+  const [theme, setTheme] = useState(() => localStorage.getItem('studyplan_theme') || 'light');
+  const [lang, setLang] = useState(() => localStorage.getItem('studyplan_lang') || 'en');
+  const [data, setData] = useState(null);
+  const [allTasks, setAllTasks] = useState([]);
+  const [error, setError] = useState('');
+  const [filters, setFilters] = useState({ subject: '', range: '7' });
+  const [week, setWeek] = useState('0');
+  const [search, setSearch] = useState('');
+  const [modal, setModal] = useState({ open: false, mode: 'create', task: null });
+
+  const load = useCallback(async () => {
+    try {
+      const [d, t] = await Promise.all([
+        api.dashboard({ subject: filters.subject, range: filters.range, week }),
+        api.tasks(),
+      ]);
+      setData(d);
+      setAllTasks(t);
+      setError('');
+      return d;
+    } catch (e) {
+      setError(e.message);
+    }
+  }, [filters, week]);
+
+  useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    localStorage.setItem('studyplan_theme', theme);
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      const dark = theme === 'dark' || (theme === 'system' && mq.matches);
+      document.documentElement.classList.toggle('dark', dark);
+    };
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [theme]);
+
+  const updateLang = (next) => {
+    setLang(next);
+    localStorage.setItem('studyplan_lang', next);
+  };
+
+  const upcoming = useMemo(() => {
+    if (!data) return [];
+    const q = search.trim().toLowerCase();
+    return q ? data.upcoming.filter((t) => `${t.title} ${t.subject_name}`.toLowerCase().includes(q)) : data.upcoming;
+  }, [data, search]);
+
+  const refreshModalTask = (d, id) => {
+    if (!d || !id) return;
+    const all = [...d.upcoming, ...d.latestCompleted, d.recommended].filter(Boolean);
+    const t = all.find((x) => x.id === id);
+    setModal((m) => (t ? { ...m, task: t, mode: 'view' } : { ...m, open: false }));
+  };
+
+  const setStatus = async (task, nextStatus) => {
+    await api.setStatus(task.id, nextStatus);
+    const d = await load();
+    if (modal.open) {
+      if (nextStatus !== 'completed') refreshModalTask(d, task.id);
+      else setModal((m) => ({ ...m, open: false }));
+    }
+  };
+
+  const toggle = (task) => setStatus(task, task.status === 'completed' ? 'active' : 'completed');
+
+  const save = async (body, id) => {
+    if (id) await api.updateTask(id, body);
+    else await api.createTask(body);
+    const d = await load();
+    if (id) refreshModalTask(d, id);
+    else setModal((m) => ({ ...m, open: false }));
+  };
+
+  const remove = async (task) => {
+    if (!confirm(`Delete "${task.title}"?`)) return;
+    await api.deleteTask(task.id);
+    setModal((m) => ({ ...m, open: false }));
+    load();
+  };
+
+  const openTask = (task) => {
+    setSelectedTaskId(task.id);
+    setPage('task-detail');
+  };
+
+  if (page === 'login' || page === 'register') {
+    return (
+      <AuthPage
+        initialMode={page}
+        lang={lang}
+        onLangChange={updateLang}
+        onAuthenticated={(user) => {
+          localStorage.setItem('studyplan_user_id', String(user.id));
+          load();
+          setPage('dashboard');
+        }}
+      />
+    );
+  }
+  const s = data?.summary;
+  const t = getT(lang);
+  const pageTitle = t.titles[page] || TITLES[page];
+  const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const notifications = data ? data.upcoming.filter((t) => t.days_left <= 2).map((t) => ({ id: t.id, title: t.title, text: t.days_left <= 0 ? 'Due today' : t.days_left === 1 ? 'Due tomorrow' : 'Due in 2 days' })) : [];
+
+  return (
+    <div className="flex min-h-screen bg-canvas">
+      <Sidebar
+        page={page === 'add-task' || page === 'task-detail' ? 'tasks' : page}
+        lang={lang}
+        onNavigate={setPage}
+        counts={{ active: s?.active ?? 0, subjects: data?.subjects.length ?? 0 }}
+        term={data?.term}
+      />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar title={pageTitle} lang={lang} user={data?.user} search={search} onSearch={(v) => { setSearch(v); setPage('dashboard'); }} onNavigate={setPage} notifications={notifications} />
+
+        {error && (
+          <div className="m-8 rounded-xl border border-high/20 bg-high-bg p-4 text-sm text-high">
+            <b>Could not load data:</b> {error}
+            <p className="mt-1 text-xs text-ink-2">Make sure MySQL (XAMPP) is running, run <code>npm run db:init</code> in /server, then start the API with <code>npm run dev</code>.</p>
+          </div>
+        )}
+
+        {page === 'task-detail' && selectedTaskId && data ? (
+          <TaskDetailPage
+            taskId={selectedTaskId}
+            onBack={() => setPage('tasks')}
+            onEdit={(task) => setModal({ open: true, mode: 'edit', task })}
+            onStatusChange={setStatus}
+            onDelete={async (task) => {
+              await api.deleteTask(task.id);
+              await load();
+              setPage('tasks');
+            }}
+          />
+        ) : page === 'add-task' && data ? (
+          <AddTaskPage
+            subjects={data.subjects}
+            onCancel={() => setPage('tasks')}
+            onSave={async (body) => {
+              await api.createTask(body);
+              await load();
+              setPage('tasks');
+            }}
+          />
+        ) : page === 'tasks' && data ? (
+          <MyTasksPage
+            tasks={allTasks}
+            subjects={data.subjects}
+            summary={s}
+            lang={lang}
+            onAdd={() => setPage('add-task')}
+            onView={openTask}
+            onEdit={(task) => setModal({ open: true, mode: 'edit', task })}
+            onDelete={remove}
+            onStatusChange={setStatus}
+          />
+        ) : page === 'calendar' && data ? (
+          <CalendarPage
+            tasks={allTasks}
+            upcoming={data.upcoming}
+            lang={lang}
+            onAdd={() => setPage('add-task')}
+            onOpenTask={openTask}
+          />
+        ) : page === 'subjects' && data ? (
+          <MySubjectsPage
+            subjects={data.subjects}
+            tasks={allTasks}
+            lang={lang}
+            onSave={async (body, id) => {
+              if (id) await api.updateSubject(id, body);
+              else await api.createSubject(body);
+              await load();
+            }}
+            onDelete={async (sub) => {
+              if (!confirm(`Delete "${sub.name}" and its tasks?`)) return;
+              await api.deleteSubject(sub.id);
+              load();
+            }}
+          />
+        ) : page === 'statistics' && data ? (
+          <StatisticsPage tasks={allTasks} subjects={data.subjects} lang={lang} />
+        ) : page === 'settings' && data ? (
+          <SettingsPage lang={lang} onThemeChange={setTheme} onLangChange={updateLang} onProfileSaved={load} />
+        ) : page !== 'dashboard' ? (
+          <div className="m-8 flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-line-strong bg-white p-10 text-center">
+            <p className="text-base font-semibold text-ink">{TITLES[page]}</p>
+            <p className="mt-1 text-xs text-ink-3">This page will be built in the next iteration.</p>
+            <Button variant="secondary" size="sm" className="mt-4" onClick={() => setPage('dashboard')}>Back to dashboard</Button>
+          </div>
+        ) : data && (
+          <main className="flex flex-col gap-6 p-8">
+            <div className="flex h-16 items-center justify-between">
+              <div className="flex flex-col gap-2">
+                <p className="text-[26px] font-semibold text-ink">{t.dashboard.greeting}, {data.user.name.split(' ')[0]}.</p>
+                <p className="text-[13px] whitespace-pre text-ink-2">
+                  {today}  ·  {t.dashboard.dueLine(data.summary.dueSoon)}
+                </p>
+              </div>
+              <Button icon={icons.plus} onClick={() => setPage('add-task')}>{t.dashboard.addTask}</Button>
+            </div>
+
+            <div className="flex gap-4">
+              <SummaryCard label={t.dashboard.activeTasks} icon={icons.layers} value={data.summary.active} hint={t.dashboard.acrossSubjects(data.summary.activeSubjects)} />
+              <SummaryCard label={t.dashboard.dueSoon} icon={icons.clock} value={data.summary.dueSoon} hint={t.dashboard.within2Days} />
+              <SummaryCard label={t.dashboard.completedTasks} icon={icons.circleCheckMetric} value={data.summary.completed} hint={t.dashboard.thisWeekHint(data.summary.completedThisWeek)} hintClass="text-done" />
+              <SummaryCard label={t.dashboard.completionRate} icon={icons.chartPie} value={`${data.summary.completionRate}%`} hint={t.dashboard.ofTasks(data.summary.completed, data.summary.total)} />
+            </div>
+
+            <div className="flex items-start gap-6">
+              <div className="flex min-w-0 flex-[744] flex-col gap-5">
+                <RecommendedTask task={data.recommended} lang={lang} onView={openTask} />
+                <UpcomingDeadlines
+                  tasks={upcoming}
+                  subjects={data.subjects}
+                  lang={lang}
+                  filters={filters}
+                  onFilter={setFilters}
+                  onToggle={toggle}
+                  onOpen={openTask}
+                  search={search}
+                />
+              </div>
+              <div className="flex min-w-[340px] flex-[384] flex-col gap-5">
+                <WeeklyProductivity weekly={data.weekly} week={week} lang={lang} onWeek={setWeek} />
+                <TaskProgress summary={data.summary} latest={data.latestCompleted} lang={lang} onOpen={openTask} />
+              </div>
+            </div>
+          </main>
+        )}
+      </div>
+
+      <TaskModal
+        open={modal.open}
+        mode={modal.mode}
+        task={modal.task}
+        subjects={data?.subjects ?? []}
+        onClose={() => setModal((m) => ({ ...m, open: false }))}
+        onSave={save}
+        onDelete={remove}
+        onToggle={toggle}
+      />
+    </div>
+  );
+}
