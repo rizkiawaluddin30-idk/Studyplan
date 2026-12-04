@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { icons } from '../assets/icons';
 import { getT } from '../i18n';
 
-export default function TopBar({ title, lang = 'en', user, search, onSearch, onNavigate, notifications = [] }) {
+export default function TopBar({ title, lang = 'en', user, search, onSearch, onNavigate, onMenuClick, notifications = [] }) {
   const t = getT(lang).topbar;
   const inputRef = useRef(null);
   const [menu, setMenu] = useState(null); // 'notif' | 'profile' | null
@@ -22,10 +22,15 @@ export default function TopBar({ title, lang = 'en', user, search, onSearch, onN
   const initials = user?.name?.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
 
   return (
-    <header className="sticky top-0 z-20 flex h-20 items-center justify-between border-b border-line bg-white px-8">
-      <h1 className="text-lg font-semibold text-ink">{title}</h1>
-      <div className="flex items-center gap-[22px]">
-        <label className="flex h-9 w-[280px] items-center gap-[9px] rounded-lg border border-line bg-canvas px-3 focus-within:border-brand-line focus-within:ring-2 focus-within:ring-brand-soft">
+    <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-line bg-white px-4 md:h-20 md:px-8">
+      <div className="flex items-center gap-3">
+        <button type="button" onClick={onMenuClick} className="flex size-9 items-center justify-center rounded-lg border border-line text-ink-2 hover:bg-hover md:hidden" aria-label="Open menu">
+          <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
+        </button>
+        <h1 className="text-base font-semibold text-ink md:text-lg">{title}</h1>
+      </div>
+      <div className="flex items-center gap-3 md:gap-[22px]">
+        <label className="hidden h-9 w-[240px] items-center gap-[9px] rounded-lg border border-line bg-canvas px-3 focus-within:border-brand-line focus-within:ring-2 focus-within:ring-brand-soft sm:flex lg:w-[280px]">
           <img src={icons.search} alt="" className="size-4" />
           <input
             ref={inputRef}

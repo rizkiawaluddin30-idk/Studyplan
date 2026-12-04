@@ -27,6 +27,7 @@ const TITLES = {
 
 export default function App() {
   const [page, setPage] = useState(() => (localStorage.getItem('studyplan_logged_in') === 'true' ? 'dashboard' : 'login'));
+  const [mobileMenu, setMobileMenu] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState(null);
   const [theme, setTheme] = useState(() => localStorage.getItem('studyplan_theme') || 'light');
   const [lang, setLang] = useState(() => localStorage.getItem('studyplan_lang') || 'en');
@@ -53,7 +54,9 @@ export default function App() {
     }
   }, [filters, week]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (page !== 'login' && page !== 'register') load();
+  }, [load, page]);
 
   useEffect(() => {
     localStorage.setItem('studyplan_theme', theme);
@@ -122,10 +125,12 @@ export default function App() {
         initialMode={page}
         lang={lang}
         onLangChange={updateLang}
-        onAuthenticated={(user) => {
+        onAuthenticated={async (user) => {
+          setData(null);
+          setAllTasks([]);
           localStorage.setItem('studyplan_logged_in', 'true');
           localStorage.setItem('studyplan_user_id', String(user.id));
-          load();
+          await load();
           setPage('dashboard');
         }}
       />
@@ -142,12 +147,14 @@ export default function App() {
       <Sidebar
         page={page === 'add-task' || page === 'task-detail' ? 'tasks' : page}
         lang={lang}
+        open={mobileMenu}
+        onClose={() => setMobileMenu(false)}
         onNavigate={setPage}
         counts={{ active: s?.active ?? 0, subjects: data?.subjects.length ?? 0 }}
         term={data?.term}
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar title={pageTitle} lang={lang} user={data?.user} search={search} onSearch={(v) => { setSearch(v); setPage('dashboard'); }} onNavigate={(next) => { if (next === 'login') localStorage.removeItem('studyplan_logged_in'); setPage(next); }} notifications={notifications} />
+        <TopBar title={pageTitle} lang={lang} user={data?.user} search={search} onSearch={(v) => { setSearch(v); setPage('dashboard'); }} onNavigate={(next) => { if (next === 'login') localStorage.removeItem('studyplan_logged_in'); setPage(next); }} onMenuClick={() => setMobileMenu(true)} notifications={notifications} />
 
         {error && (
           <div className="m-8 rounded-xl border border-high/20 bg-high-bg p-4 text-sm text-high">
@@ -225,25 +232,25 @@ export default function App() {
             <Button variant="secondary" size="sm" className="mt-4" onClick={() => setPage('dashboard')}>Back to dashboard</Button>
           </div>
         ) : data && (
-          <main className="flex flex-col gap-6 p-8">
-            <div className="flex h-16 items-center justify-between">
-              <div className="flex flex-col gap-2">
-                <p className="text-[26px] font-semibold text-ink">{t.dashboard.greeting}, {data.user.name.split(' ')[0]}.</p>
-                <p className="text-[13px] whitespace-pre text-ink-2">
-                  {today}  ·  {t.dashboard.dueLine(data.summary.dueSoon)}
+          <main className="flex flex-col gap-6 p-4 md:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-col gap-1.5">
+                <p className="text-xl font-semibold text-ink md:text-[26px]">{t.dashboard.greeting}, {data.user.name.split(' ')[0]}.</p>
+                <p className="text-xs text-ink-2 md:text-[13px]">
+                  {today} · {t.dashboard.dueLine(data.summary.dueSoon)}
                 </p>
               </div>
               <Button icon={icons.plus} onClick={() => setPage('add-task')}>{t.dashboard.addTask}</Button>
             </div>
 
-            <div className="flex gap-4">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               <SummaryCard label={t.dashboard.activeTasks} icon={icons.layers} value={data.summary.active} hint={t.dashboard.acrossSubjects(data.summary.activeSubjects)} />
               <SummaryCard label={t.dashboard.dueSoon} icon={icons.clock} value={data.summary.dueSoon} hint={t.dashboard.within2Days} />
               <SummaryCard label={t.dashboard.completedTasks} icon={icons.circleCheckMetric} value={data.summary.completed} hint={t.dashboard.thisWeekHint(data.summary.completedThisWeek)} hintClass="text-done" />
               <SummaryCard label={t.dashboard.completionRate} icon={icons.chartPie} value={`${data.summary.completionRate}%`} hint={t.dashboard.ofTasks(data.summary.completed, data.summary.total)} />
             </div>
 
-            <div className="flex items-start gap-6">
+            <div className="flex flex-col items-stretch gap-6 lg:flex-row lg:items-start">
               <div className="flex min-w-0 flex-[744] flex-col gap-5">
                 <RecommendedTask task={data.recommended} lang={lang} onView={openTask} />
                 <UpcomingDeadlines
@@ -257,7 +264,7 @@ export default function App() {
                   search={search}
                 />
               </div>
-              <div className="flex min-w-[340px] flex-[384] flex-col gap-5">
+              <div className="flex min-w-0 flex-[384] flex-col gap-5 lg:min-w-[340px]">
                 <WeeklyProductivity weekly={data.weekly} week={week} lang={lang} onWeek={setWeek} />
                 <TaskProgress summary={data.summary} latest={data.latestCompleted} lang={lang} onOpen={openTask} />
               </div>

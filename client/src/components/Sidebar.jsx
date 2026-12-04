@@ -25,11 +25,17 @@ export function NavItem({ item, active, count, onClick }) {
   );
 }
 
-export default function Sidebar({ page, lang = 'en', onNavigate, counts, term }) {
+export default function Sidebar({ page, lang = 'en', open = false, onClose, onNavigate, counts, term }) {
   const t = getT(lang).nav;
   const labels = { dashboard: t.dashboard, tasks: t.tasks, calendar: t.calendar, subjects: t.subjects, statistics: t.statistics };
+  const go = (key) => {
+    onNavigate(key);
+    onClose?.();
+  };
   return (
-    <aside className="sticky top-0 flex h-screen w-[224px] shrink-0 flex-col justify-between border-r border-line bg-sidebar px-4 pt-[26px] pb-6">
+    <>
+      {open && <div className="fixed inset-0 z-30 bg-ink/30 md:hidden" onClick={onClose} />}
+      <aside className={`fixed inset-y-0 left-0 z-40 flex h-screen w-[224px] shrink-0 flex-col justify-between border-r border-line bg-sidebar px-4 pt-[26px] pb-6 transition-transform md:sticky md:top-0 md:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
       <div className="flex flex-col gap-9">
         <div className="flex items-center gap-2.5 px-2">
           <div className="flex size-8 items-center justify-center rounded-[9px] bg-brand">
@@ -46,7 +52,7 @@ export default function Sidebar({ page, lang = 'en', onNavigate, counts, term })
               item={{ ...item, label: labels[item.key] || item.label }}
               active={page === item.key}
               count={item.countKey ? counts[item.countKey] : null}
-              onClick={() => onNavigate(item.key)}
+              onClick={() => go(item.key)}
             />
           ))}
         </nav>
@@ -66,6 +72,7 @@ export default function Sidebar({ page, lang = 'en', onNavigate, counts, term })
         )}
         <p className="text-[11px] text-ink-3">{t.footer}</p>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }
