@@ -8,6 +8,6 @@ export const pool = mysql.createPool({
   password: process.env.DB_PASSWORD || '',
   database: process.env.DB_NAME || 'studyplan',
   waitForConnections: true,
-  connectionLimit: 2,
+  connectionLimit: 1,
   dateStrings: false,
 });
