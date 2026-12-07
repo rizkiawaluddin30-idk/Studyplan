@@ -63,7 +63,7 @@ export default function Sidebar({ page, lang = 'en', open = false, onClose, onNa
           <div className="flex flex-col gap-2 rounded-lg border border-line bg-white p-3.5">
             <div className="flex items-center gap-[7px]">
               <img src={icons.graduationCap} alt="" className="size-4" />
-              <span className="text-xs text-ink">{term.name}</span>
+              <span className="text-xs text-ink">{term.name === 'Fall semester 2026' ? 'Semester Gasal 2026' : term.name}</span>
             </div>
             <p className="text-[11px] text-ink-3">
               Week {term.week} of {term.weeks} · {counts.subjects} subjects
